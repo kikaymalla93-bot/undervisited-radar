@@ -114,11 +114,22 @@ def game_score(game):
     favorites = game.get("favorites") or 0
     fav_ratio = favorites / visits if visits > 0 else 0.0
 
+    # A launch ramp can make the first-half slope huge without meaning the
+    # game fizzles: when recent growth is still healthy, judge the early
+    # slope as if it were 0.35 at most. A steep early slope followed by
+    # fading recent growth still scores ~0, as before.
+    early_for_bell = min(early, 0.35) if recent >= 0.05 else early
+    # A game that did not exist in the first half of the window has no
+    # meaningful recent log-slope: it jumps from 0 to ~1,000 visits, so
+    # the slope explodes and the bell would deny it any staying-power
+    # bonus. Give such a brand-new launch the full bonus instead.
+    brand_new = half >= 3 and all(v == 0 for v in cleaned[:half])
+    recent_bell = 1.0 if brand_new else bell(recent, 0.20, 0.12)
     return (
-        bell(early, 0.20, 0.12)
+        bell(early_for_bell, 0.20, 0.12)
         * bell(math.log10(level + 1.0), 2.9, 0.45)
         * (1.0 + 5.0 * fav_ratio)
-        * (1.0 + 0.5 * bell(recent, 0.20, 0.12))
+        * (1.0 + 0.5 * recent_bell)
     )
 
 
